@@ -1,0 +1,544 @@
+{
+  "id": "yVJrncxYggR96kEv",
+  "name": "99Freelas - Compilado Diário",
+  "active": true,
+  "activeVersionId": "ec516d93-1bbf-4180-a20e-43ad459ba68d",
+  "createdAt": "2026-12-11T19:05:38.087Z",
+  "updatedAt": "2026-12-11T19:06:03.764Z",
+  "isArchived": false,
+  "versionId": "ec516d93-1bbf-4180-a20e-43ad459ba68d",
+  "triggerCount": 1,
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyX",
+              "value": 15,
+              "unit": "minutes"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "from:no-reply@99freelas.com.br subject:\"Novos projetos\""
+        },
+        "options": {}
+      },
+      "id": "e8067b36-ae07-489a-9ed7-5563ddc5b658",
+      "name": "Gmail Trigger",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -656,
+        352
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "doLfr2Fvltv0A8jb",
+          "name": "conta Moruan"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const APENAS_WEB_SOFTWARE = true; // mude para false para incluir todas as categorias\n\nconst email = $input.first().json;\nconst rawContent = email.html || email.textAsHtml || email.text || '';\n\nlet trecho = rawContent;\nif (APENAS_WEB_SOFTWARE) {\n  const idx = rawContent.search(/Web,\\s*Mobile\\s*(&amp;|&)\\s*Software/i);\n  if (idx !== -1) {\n    trecho = rawContent.slice(idx);\n  }\n}\n\nconst regex = /https:\\/\\/www\\.99freelas\\.com\\.br\\/project\\/(?!bid\\/)[a-z0-9-_]+/gi;\nconst encontrados = trecho.match(regex) || [];\nconst urlsUnicas = [...new Set(encontrados)];\n\nreturn urlsUnicas.map((url) => ({\n  json: {\n    url,\n    emailDate: email.date || new Date().toISOString(),\n  },\n}));"
+      },
+      "id": "bea3a71a-2fc9-458d-b786-e4fe98f496db",
+      "name": "Extrair Links",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -416,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "612ec0fc-2607-42b5-9819-466978353c78",
+      "name": "Loop Over Items",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -176,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "pt-BR,pt;q=0.9"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "61aae6eb-3c70-4a1e-bc70-d4d8d07d8634",
+      "name": "Baixar HTML da Vaga",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        80,
+        464
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const html = $json.data || '';\nconst url = $json.url || $('Loop Over Items').first().json.url;\n\nif (!html || $json.error) {\n  return {\n    json: {\n      status: 'erro',\n      url,\n      erro: ($json.error && $json.error.message) ? $json.error.message : 'HTML vazio ou bloqueado',\n    },\n  };\n}\n\nconst ENTITIES = {\n  nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '\"', apos: \"'\",\n  aacute: 'á', Aacute: 'Á', agrave: 'à', Agrave: 'À',\n  acirc: 'â', Acirc: 'Â', atilde: 'ã', Atilde: 'Ã', auml: 'ä', Auml: 'Ä',\n  eacute: 'é', Eacute: 'É', egrave: 'è', Egrave: 'È', ecirc: 'ê', Ecirc: 'Ê', euml: 'ë', Euml: 'Ë',\n  iacute: 'í', Iacute: 'Í', igrave: 'ì', Igrave: 'Ì', icirc: 'î', Icirc: 'Î', iuml: 'ï', Iuml: 'Ï',\n  oacute: 'ó', Oacute: 'Ó', ograve: 'ò', Ograve: 'Ò',\n  ocirc: 'ô', Ocirc: 'Ô', otilde: 'õ', Otilde: 'Õ', ouml: 'ö', Ouml: 'Ö',\n  uacute: 'ú', Uacute: 'Ú', ugrave: 'ù', Ugrave: 'Ù', ucirc: 'û', Ucirc: 'Û', uuml: 'ü', Uuml: 'Ü',\n  ccedil: 'ç', Ccedil: 'Ç', ntilde: 'ñ', Ntilde: 'Ñ',\n  ordm: 'º', ordf: 'ª', deg: '°', copy: '©', reg: '®', trade: '™',\n  ndash: '–', mdash: '—', hellip: '…', bull: '•',\n  lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', laquo: '«', raquo: '»',\n};\n\nconst decodeEntities = (str) =>\n  str\n    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))\n    .replace(/&#(\\d+);/g, (_, num) => String.fromCharCode(Number(num)))\n    .replace(/&([a-zA-Z]+);/g, (match, name) => (ENTITIES[name] !== undefined ? ENTITIES[name] : match));\n\nconst titleMatch = html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i);\nconst titulo = titleMatch\n  ? decodeEntities(titleMatch[1]).split('|')[0].trim()\n  : 'Sem título';\n\nconst textoLimpo = decodeEntities(\n  html\n    .replace(/<script[\\s\\S]*?<\\/script>/gi, '')\n    .replace(/<style[\\s\\S]*?<\\/style>/gi, '')\n    .replace(/<(br|\\/p|\\/div|\\/li|\\/h[1-6]|\\/tr)[^>]*>/gi, '\\n')\n    .replace(/<[^>]+>/g, ' ')\n)\n  .replace(/\\u00a0/g, ' ')\n  .replace(/[ \\t]+/g, ' ')\n  .replace(/\\n\\s+/g, '\\n')\n  .replace(/\\n{3,}/g, '\\n\\n')\n  .trim();\n\nconst descMatch = textoLimpo.match(\n  /Descrição do Projeto:\\s*([\\s\\S]*?)(?=Atividades do cliente nesse projeto:|Tem dúvidas\\?\\s*Faça uma pergunta\\.|Informações adicionais)/i\n);\nconst blocoDescricao = descMatch ? descMatch[1].trim() : 'Descrição não encontrada';\nconst partesDesc = blocoDescricao.split(/Habilidades desejadas:/i);\nconst descricao = (partesDesc[0] || '').trim();\n\nlet habilidades = 'Não informadas';\nif (partesDesc[1]) {\n  const habLimpo = partesDesc[1]\n    .split(/Arquivos anexados:|Tem dúvidas\\?|Atividades do cliente|Informações adicionais/i)[0]\n    .split(/\\n|,/)\n    .map((h) => h.trim())\n    .filter((h) => h && !/^(ou|enviar proposta)$/i.test(h));\n\n  if (habLimpo.length > 0) {\n    habilidades = habLimpo.join(', ');\n  }\n}\n\nconst temAnexos = /Arquivos anexados:/i.test(blocoDescricao);\n\nconst visMatch = textoLimpo.match(/Última visualização:\\s*([^\\n]+)/i);\nconst ultimaVisualizacao = visMatch ? visMatch[1].trim() : 'Não informada';\n\nconst infoMatch = textoLimpo.match(\n  /Informações adicionais\\s*([\\s\\S]*?)(?=Propostas\\s*\\(\\d+\\)|Nenhuma proposta|$)/i\n);\nconst infoText = infoMatch ? infoMatch[1] : '';\n\nconst pegarCampo = (rotulo) => {\n  const rx = new RegExp(rotulo + ':\\\\s*\\\\n?\\\\s*([^\\\\n]+)', 'i');\n  const m = infoText.match(rx);\n  if (!m) return 'N/A';\n  const val = m[1].trim();\n  return /^(Categoria|Subcategoria|Orçamento|Nível|Visibilidade|Propostas|Interessados|Tempo restante|Valor Mínimo):/i.test(val)\n    ? 'N/A'\n    : val;\n};\n\nreturn {\n  json: {\n    status: 'ok',\n    titulo,\n    url,\n    categoria: pegarCampo('Categoria'),\n    subcategoria: pegarCampo('Subcategoria'),\n    nivel: pegarCampo('Nível de experiência'),\n    orcamento: pegarCampo('Orçamento'),\n    valorMinimo: pegarCampo('Valor Mínimo'),\n    propostas: pegarCampo('Propostas'),\n    interessados: pegarCampo('Interessados'),\n    tempoRestante: pegarCampo('Tempo restante'),\n    ultimaVisualizacao,\n    habilidades: temAnexos ? `${habilidades} (possui anexos no site)` : habilidades,\n    descricao: descricao.slice(0, 12000),\n  },\n};"
+      },
+      "id": "5e282409-ba0b-4d8a-8eba-e4129e4adc90",
+      "name": "Parser da Vaga",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 3
+      },
+      "id": "d75ffae8-af57-48cc-9502-bcdd984a65bf",
+      "name": "Aguardar",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        560,
+        464
+      ],
+      "webhookId": "246e330d-6511-41a3-bc90-c1972d46a25c"
+    },
+    {
+      "parameters": {
+        "jsCode": "const itens = $input.all().map((i) => i.json);\nif (itens.length === 0) return [];\n\nconst validos = itens.filter((p) => p.status === 'ok');\nconst erros = itens.filter((p) => p.status !== 'ok');\n\nconst hoje = new Date().toLocaleDateString('pt-BR', {\n  timeZone: 'America/Sao_Paulo',\n});\n\nconst blocos = validos.map((p, idx) =>\n  [\n    '=== PROJETO ' + (idx + 1) + ' ===',\n    'Título: ' + p.titulo,\n    'Link: ' + p.url,\n    'Categoria: ' + p.categoria + ' | Subcategoria: ' + p.subcategoria,\n    'Nível: ' + p.nivel + ' | Orçamento: ' + p.orcamento + ' (Mínimo: ' + p.valorMinimo + ')',\n    'Propostas: ' + p.propostas + ' | Interessados: ' + p.interessados + ' | Tempo restante: ' + p.tempoRestante,\n    'Última atividade do cliente: ' + p.ultimaVisualizacao,\n    'Habilidades: ' + p.habilidades,\n    '',\n    'Descrição completa:',\n    p.descricao,\n  ].join('\\n')\n);\n\nlet corpo = [\n  'Compilado diário 99Freelas — ' + hoje,\n  'Total lido: ' + validos.length + ' projetos (' + erros.length + ' com erro)',\n  '',\n  blocos.join('\\n\\n----------------------------------------\\n\\n'),\n].join('\\n');\n\nif (erros.length > 0) {\n  corpo +=\n    '\\n\\n=== LINKS COM ERRO DE LEITURA ===\\n' +\n    erros.map((e) => '- ' + e.url + ' (' + e.erro + ')').join('\\n');\n}\n\nreturn [\n  {\n    json: {\n      assunto: '[99Freelas Compilado] ' + hoje + ' (' + validos.length + ' projetos)',\n      corpo,\n    },\n  },\n];"
+      },
+      "id": "051c43af-77f3-44b1-b220-a0ad37cf87ee",
+      "name": "Consolidar Compilado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        80,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "moruan.mattar@gmail.com",
+        "subject": "={{ $json.assunto }}",
+        "emailType": "text",
+        "message": "={{ $json.corpo }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "089119d7-45a3-4349-b89b-1cc1adce8153",
+      "name": "Enviar Compilado",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        320,
+        224
+      ],
+      "webhookId": "42266f3f-06af-4afe-be59-ec044c20262b",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "doLfr2Fvltv0A8jb",
+          "name": "conta Moruan"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Extrair Links",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extrair Links": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Consolidar Compilado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Baixar HTML da Vaga",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Baixar HTML da Vaga": {
+      "main": [
+        [
+          {
+            "node": "Parser da Vaga",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parser da Vaga": {
+      "main": [
+        [
+          {
+            "node": "Aguardar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aguardar": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consolidar Compilado": {
+      "main": [
+        [
+          {
+            "node": "Enviar Compilado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "staticData": {
+    "node:Gmail Trigger": {
+      "Gmail Trigger": {
+        "lastTimeChecked": 1797015967
+      }
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": [],
+  "shared": [
+    {
+      "role": "workflow:owner",
+      "workflowId": "yVJrncxYggR96kEv",
+      "projectId": "8hi4bD9zCoonCi82",
+      "createdAt": "2026-12-11T19:05:38.091Z",
+      "updatedAt": "2026-12-11T19:05:38.091Z"
+    }
+  ],
+  "activeVersion": {
+    "versionId": "ec516d93-1bbf-4180-a20e-43ad459ba68d",
+    "workflowId": "yVJrncxYggR96kEv",
+    "nodes": [
+      {
+        "parameters": {
+          "pollTimes": {
+            "item": [
+              {
+                "mode": "everyX",
+                "value": 15,
+                "unit": "minutes"
+              }
+            ]
+          },
+          "simple": false,
+          "filters": {
+            "q": "from:no-reply@99freelas.com.br subject:\"Novos projetos\""
+          },
+          "options": {}
+        },
+        "id": "e8067b36-ae07-489a-9ed7-5563ddc5b658",
+        "name": "Gmail Trigger",
+        "type": "n8n-nodes-base.gmailTrigger",
+        "typeVersion": 1.2,
+        "position": [
+          -656,
+          352
+        ],
+        "credentials": {
+          "gmailOAuth2": {
+            "id": "doLfr2Fvltv0A8jb",
+            "name": "conta Moruan"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "jsCode": "const APENAS_WEB_SOFTWARE = true; // mude para false para incluir todas as categorias\n\nconst email = $input.first().json;\nconst rawContent = email.html || email.textAsHtml || email.text || '';\n\nlet trecho = rawContent;\nif (APENAS_WEB_SOFTWARE) {\n  const idx = rawContent.search(/Web,\\s*Mobile\\s*(&amp;|&)\\s*Software/i);\n  if (idx !== -1) {\n    trecho = rawContent.slice(idx);\n  }\n}\n\nconst regex = /https:\\/\\/www\\.99freelas\\.com\\.br\\/project\\/(?!bid\\/)[a-z0-9-_]+/gi;\nconst encontrados = trecho.match(regex) || [];\nconst urlsUnicas = [...new Set(encontrados)];\n\nreturn urlsUnicas.map((url) => ({\n  json: {\n    url,\n    emailDate: email.date || new Date().toISOString(),\n  },\n}));"
+        },
+        "id": "bea3a71a-2fc9-458d-b786-e4fe98f496db",
+        "name": "Extrair Links",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          -416,
+          352
+        ]
+      },
+      {
+        "parameters": {
+          "options": {}
+        },
+        "id": "612ec0fc-2607-42b5-9819-466978353c78",
+        "name": "Loop Over Items",
+        "type": "n8n-nodes-base.splitInBatches",
+        "typeVersion": 3,
+        "position": [
+          -176,
+          352
+        ]
+      },
+      {
+        "parameters": {
+          "url": "={{ $json.url }}",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "User-Agent",
+                "value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+              },
+              {
+                "name": "Accept-Language",
+                "value": "pt-BR,pt;q=0.9"
+              }
+            ]
+          },
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "text"
+              }
+            },
+            "timeout": 15000
+          }
+        },
+        "id": "61aae6eb-3c70-4a1e-bc70-d4d8d07d8634",
+        "name": "Baixar HTML da Vaga",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          80,
+          464
+        ],
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "const html = $json.data || '';\nconst url = $json.url || $('Loop Over Items').first().json.url;\n\nif (!html || $json.error) {\n  return {\n    json: {\n      status: 'erro',\n      url,\n      erro: ($json.error && $json.error.message) ? $json.error.message : 'HTML vazio ou bloqueado',\n    },\n  };\n}\n\nconst ENTITIES = {\n  nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '\"', apos: \"'\",\n  aacute: 'á', Aacute: 'Á', agrave: 'à', Agrave: 'À',\n  acirc: 'â', Acirc: 'Â', atilde: 'ã', Atilde: 'Ã', auml: 'ä', Auml: 'Ä',\n  eacute: 'é', Eacute: 'É', egrave: 'è', Egrave: 'È', ecirc: 'ê', Ecirc: 'Ê', euml: 'ë', Euml: 'Ë',\n  iacute: 'í', Iacute: 'Í', igrave: 'ì', Igrave: 'Ì', icirc: 'î', Icirc: 'Î', iuml: 'ï', Iuml: 'Ï',\n  oacute: 'ó', Oacute: 'Ó', ograve: 'ò', Ograve: 'Ò',\n  ocirc: 'ô', Ocirc: 'Ô', otilde: 'õ', Otilde: 'Õ', ouml: 'ö', Ouml: 'Ö',\n  uacute: 'ú', Uacute: 'Ú', ugrave: 'ù', Ugrave: 'Ù', ucirc: 'û', Ucirc: 'Û', uuml: 'ü', Uuml: 'Ü',\n  ccedil: 'ç', Ccedil: 'Ç', ntilde: 'ñ', Ntilde: 'Ñ',\n  ordm: 'º', ordf: 'ª', deg: '°', copy: '©', reg: '®', trade: '™',\n  ndash: '–', mdash: '—', hellip: '…', bull: '•',\n  lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', laquo: '«', raquo: '»',\n};\n\nconst decodeEntities = (str) =>\n  str\n    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))\n    .replace(/&#(\\d+);/g, (_, num) => String.fromCharCode(Number(num)))\n    .replace(/&([a-zA-Z]+);/g, (match, name) => (ENTITIES[name] !== undefined ? ENTITIES[name] : match));\n\nconst titleMatch = html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i);\nconst titulo = titleMatch\n  ? decodeEntities(titleMatch[1]).split('|')[0].trim()\n  : 'Sem título';\n\nconst textoLimpo = decodeEntities(\n  html\n    .replace(/<script[\\s\\S]*?<\\/script>/gi, '')\n    .replace(/<style[\\s\\S]*?<\\/style>/gi, '')\n    .replace(/<(br|\\/p|\\/div|\\/li|\\/h[1-6]|\\/tr)[^>]*>/gi, '\\n')\n    .replace(/<[^>]+>/g, ' ')\n)\n  .replace(/\\u00a0/g, ' ')\n  .replace(/[ \\t]+/g, ' ')\n  .replace(/\\n\\s+/g, '\\n')\n  .replace(/\\n{3,}/g, '\\n\\n')\n  .trim();\n\nconst descMatch = textoLimpo.match(\n  /Descrição do Projeto:\\s*([\\s\\S]*?)(?=Atividades do cliente nesse projeto:|Tem dúvidas\\?\\s*Faça uma pergunta\\.|Informações adicionais)/i\n);\nconst blocoDescricao = descMatch ? descMatch[1].trim() : 'Descrição não encontrada';\nconst partesDesc = blocoDescricao.split(/Habilidades desejadas:/i);\nconst descricao = (partesDesc[0] || '').trim();\n\nlet habilidades = 'Não informadas';\nif (partesDesc[1]) {\n  const habLimpo = partesDesc[1]\n    .split(/Arquivos anexados:|Tem dúvidas\\?|Atividades do cliente|Informações adicionais/i)[0]\n    .split(/\\n|,/)\n    .map((h) => h.trim())\n    .filter((h) => h && !/^(ou|enviar proposta)$/i.test(h));\n\n  if (habLimpo.length > 0) {\n    habilidades = habLimpo.join(', ');\n  }\n}\n\nconst temAnexos = /Arquivos anexados:/i.test(blocoDescricao);\n\nconst visMatch = textoLimpo.match(/Última visualização:\\s*([^\\n]+)/i);\nconst ultimaVisualizacao = visMatch ? visMatch[1].trim() : 'Não informada';\n\nconst infoMatch = textoLimpo.match(\n  /Informações adicionais\\s*([\\s\\S]*?)(?=Propostas\\s*\\(\\d+\\)|Nenhuma proposta|$)/i\n);\nconst infoText = infoMatch ? infoMatch[1] : '';\n\nconst pegarCampo = (rotulo) => {\n  const rx = new RegExp(rotulo + ':\\\\s*\\\\n?\\\\s*([^\\\\n]+)', 'i');\n  const m = infoText.match(rx);\n  if (!m) return 'N/A';\n  const val = m[1].trim();\n  return /^(Categoria|Subcategoria|Orçamento|Nível|Visibilidade|Propostas|Interessados|Tempo restante|Valor Mínimo):/i.test(val)\n    ? 'N/A'\n    : val;\n};\n\nreturn {\n  json: {\n    status: 'ok',\n    titulo,\n    url,\n    categoria: pegarCampo('Categoria'),\n    subcategoria: pegarCampo('Subcategoria'),\n    nivel: pegarCampo('Nível de experiência'),\n    orcamento: pegarCampo('Orçamento'),\n    valorMinimo: pegarCampo('Valor Mínimo'),\n    propostas: pegarCampo('Propostas'),\n    interessados: pegarCampo('Interessados'),\n    tempoRestante: pegarCampo('Tempo restante'),\n    ultimaVisualizacao,\n    habilidades: temAnexos ? `${habilidades} (possui anexos no site)` : habilidades,\n    descricao: descricao.slice(0, 12000),\n  },\n};"
+        },
+        "id": "5e282409-ba0b-4d8a-8eba-e4129e4adc90",
+        "name": "Parser da Vaga",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          320,
+          464
+        ]
+      },
+      {
+        "parameters": {
+          "amount": 3
+        },
+        "id": "d75ffae8-af57-48cc-9502-bcdd984a65bf",
+        "name": "Aguardar",
+        "type": "n8n-nodes-base.wait",
+        "typeVersion": 1.1,
+        "position": [
+          560,
+          464
+        ],
+        "webhookId": "246e330d-6511-41a3-bc90-c1972d46a25c"
+      },
+      {
+        "parameters": {
+          "jsCode": "const itens = $input.all().map((i) => i.json);\nif (itens.length === 0) return [];\n\nconst validos = itens.filter((p) => p.status === 'ok');\nconst erros = itens.filter((p) => p.status !== 'ok');\n\nconst hoje = new Date().toLocaleDateString('pt-BR', {\n  timeZone: 'America/Sao_Paulo',\n});\n\nconst blocos = validos.map((p, idx) =>\n  [\n    '=== PROJETO ' + (idx + 1) + ' ===',\n    'Título: ' + p.titulo,\n    'Link: ' + p.url,\n    'Categoria: ' + p.categoria + ' | Subcategoria: ' + p.subcategoria,\n    'Nível: ' + p.nivel + ' | Orçamento: ' + p.orcamento + ' (Mínimo: ' + p.valorMinimo + ')',\n    'Propostas: ' + p.propostas + ' | Interessados: ' + p.interessados + ' | Tempo restante: ' + p.tempoRestante,\n    'Última atividade do cliente: ' + p.ultimaVisualizacao,\n    'Habilidades: ' + p.habilidades,\n    '',\n    'Descrição completa:',\n    p.descricao,\n  ].join('\\n')\n);\n\nlet corpo = [\n  'Compilado diário 99Freelas — ' + hoje,\n  'Total lido: ' + validos.length + ' projetos (' + erros.length + ' com erro)',\n  '',\n  blocos.join('\\n\\n----------------------------------------\\n\\n'),\n].join('\\n');\n\nif (erros.length > 0) {\n  corpo +=\n    '\\n\\n=== LINKS COM ERRO DE LEITURA ===\\n' +\n    erros.map((e) => '- ' + e.url + ' (' + e.erro + ')').join('\\n');\n}\n\nreturn [\n  {\n    json: {\n      assunto: '[99Freelas Compilado] ' + hoje + ' (' + validos.length + ' projetos)',\n      corpo,\n    },\n  },\n];"
+        },
+        "id": "051c43af-77f3-44b1-b220-a0ad37cf87ee",
+        "name": "Consolidar Compilado",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          80,
+          224
+        ]
+      },
+      {
+        "parameters": {
+          "sendTo": "moruan.mattar@gmail.com",
+          "subject": "={{ $json.assunto }}",
+          "emailType": "text",
+          "message": "={{ $json.corpo }}",
+          "options": {
+            "appendAttribution": false
+          }
+        },
+        "id": "089119d7-45a3-4349-b89b-1cc1adce8153",
+        "name": "Enviar Compilado",
+        "type": "n8n-nodes-base.gmail",
+        "typeVersion": 2.1,
+        "position": [
+          320,
+          224
+        ],
+        "webhookId": "42266f3f-06af-4afe-be59-ec044c20262b",
+        "credentials": {
+          "gmailOAuth2": {
+            "id": "doLfr2Fvltv0A8jb",
+            "name": "conta Moruan"
+          }
+        }
+      }
+    ],
+    "connections": {
+      "Gmail Trigger": {
+        "main": [
+          [
+            {
+              "node": "Extrair Links",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Extrair Links": {
+        "main": [
+          [
+            {
+              "node": "Loop Over Items",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Loop Over Items": {
+        "main": [
+          [
+            {
+              "node": "Consolidar Compilado",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Baixar HTML da Vaga",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Baixar HTML da Vaga": {
+        "main": [
+          [
+            {
+              "node": "Parser da Vaga",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Parser da Vaga": {
+        "main": [
+          [
+            {
+              "node": "Aguardar",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Aguardar": {
+        "main": [
+          [
+            {
+              "node": "Loop Over Items",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Consolidar Compilado": {
+        "main": [
+          [
+            {
+              "node": "Enviar Compilado",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [],
+    "authors": "Moruan Matar",
+    "name": "Version ec516d93",
+    "description": "",
+    "autosaved": true,
+    "createdAt": "2026-12-11T19:06:03.766Z",
+    "updatedAt": "2026-12-11T19:06:08.000Z"
+  }
+}
